@@ -114,6 +114,16 @@ If you cannot tell which agent you are, default to `claude-code` on macOS/Linux.
 
 Expect: the agent now lists agentmemory's tools. With the server running you should see the full set of 54 tools (for example `memory_save`, `memory_smart_search`, `memory_sessions`). If you see only 7 tools, the MCP shim could not reach the server; see Troubleshooting.
 
+When the agent cannot spawn a local process — a remote server, a container, or a client that only accepts a URL — point it at the server's MCP endpoint over HTTP instead:
+
+```bash
+claude mcp add --transport http --scope user \
+  --header "Authorization: Bearer $AGENTMEMORY_SECRET" \
+  agentmemory http://localhost:3111/mcp
+```
+
+The endpoint is stateless and uses the same bearer secret as the REST API. It also lists the AML-compatible `add_memory` and `search_memory` tool names ahead of the native ones. See [MCP over HTTP](README.md#mcp-over-http).
+
 For Oh My Pi, `connect omp` installs native capture, recall and the bundled skills. Use `connect omp --with-mcp` for the full toolset, then restart OMP and run `/agentmemory-status`. See [OMP setup and verification](integrations/omp/README.md).
 
 For Pi, `connect pi` installs native capture, recall and the 17 bundled skills. Use `connect pi --with-mcp` for the full toolset, then restart Pi or `/reload` and run `/agentmemory-status`. Skills appear as `/skill:<name>`. Keep one extension installation; see [Pi setup and migration](integrations/pi/README.md).

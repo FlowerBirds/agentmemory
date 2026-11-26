@@ -509,6 +509,8 @@ Hook commands use absolute paths to the installed package’s bundled `plugin/` 
 
 For a remote server with the plugin, enter its `https://` URL and secret in the plugin settings that Claude Code asks for when you enable the plugin. The hooks and the bundled MCP server read both from there. With the URL setting empty, they use `AGENTMEMORY_URL` from your environment, then `http://localhost:3111`; with the secret setting empty, they send only the local server's own secret, and only to a loopback address. With `agentmemory connect claude-code` there are no plugin settings: set `AGENTMEMORY_URL` and `AGENTMEMORY_SECRET` in the environment that starts Claude Code.
 
+Claude Code can also talk to a remote server over HTTP instead of running the stdio shim — see [MCP over HTTP](#mcp-over-http).
+
 ### Codex CLI (Codex plugin platform)
 
 Agent Memory is listed in the [OpenAI plugin directory](https://chatgpt.com/plugins/plugins_6ac50a1b89948191906ff15c72357972). That listing adds the 17 skills only. Start the memory server and wire its MCP server with `agentmemory connect codex` so the skills can call the memory tools. For the MCP server, hooks and skills in one plugin, use the repository marketplace below.
@@ -1060,6 +1062,48 @@ mkdir -p ~/.config/opencode/plugins
 cp plugin/opencode/agentmemory-capture.ts ~/.config/opencode/plugins/
 cp plugin/opencode/commands/*.md ~/.config/opencode/commands/
 ```
+
+#### MCP over HTTP
+
+The daemon also speaks the MCP protocol directly over HTTP, on the same port as the REST API. Use this when the client cannot spawn a local process — a remote server, a container, or a client that only accepts a URL.
+
+```
+http://localhost:3111/mcp          # canonical
+http://localhost:3111/agentmemory/mcp   # same endpoint, namespaced
+```
+
+Claude Code:
+
+```bash
+claude mcp add --transport http --scope user \
+  --header "Authorization: Bearer $AGENTMEMORY_SECRET" \
+  agentmemory http://localhost:3111/mcp
+```
+
+Or in `~/.claude.json`:
+
+```json
+{
+  "mcpServers": {
+    "agentmemory": {
+      "type": "http",
+      "url": "http://localhost:3111/mcp",
+      "headers": { "Authorization": "Bearer <secret>" }
+    }
+  }
+}
+```
+
+The endpoint is stateless: each request carries one JSON-RPC message, the server never assigns an `Mcp-Session-Id`, and `GET`/`DELETE` answer 405 because there is no event stream and no session to delete. Requests use the same bearer secret as the REST API, and the same origin allowlist applies.
+
+**AML-compatible tool names.** Clients written against the common agent-memory tool convention can call `add_memory` and `search_memory`. Both are listed ahead of the native tools and map onto them:
+
+| AML tool | agentmemory tool | Argument mapping |
+| --- | --- | --- |
+| `add_memory(content, tags?, category?)` | `memory_save` | `tags` → `concepts`, `category` → `type` |
+| `search_memory(query, limit?, tags?, category?)` | `memory_smart_search` | `tags` and `category` are folded into the query to bias ranking |
+
+Concepts are part of the searchable text of every indexed memory, so folding tags into the query is a real ranking signal. There is no category filter at search time, so `category` biases the ranking the same way rather than filtering exactly. Every native tool stays available under its own name, so a client can mix the two.
 
 ---
 

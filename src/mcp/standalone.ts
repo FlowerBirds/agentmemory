@@ -14,6 +14,7 @@ import { normalizeRememberFields, normalizeStringList, rememberFieldsError, ttlE
 import { pageAfterCursor, sortByKeyDesc } from "../state/list-query.js";
 import type { Memory, SearchResult, Session } from "../types.js";
 import { VERSION } from "../version.js";
+import { negotiateProtocolVersion } from "./protocol.js";
 import { generateId } from "../state/schema.js";
 import { queryAudit, safeAudit } from "../functions/audit.js";
 import {
@@ -34,13 +35,6 @@ const IMPLEMENTED_TOOLS = new Set([
   "memory_audit",
   "memory_governance_delete",
 ]);
-
-const SUPPORTED_PROTOCOL_VERSIONS = [
-  "2025-11-25",
-  "2025-06-18",
-  "2025-03-26",
-  "2024-11-05",
-];
 
 const SERVER_INFO = {
   name: "agentmemory",
@@ -603,13 +597,8 @@ const transport = createStdioTransport(async (method, params) => {
     case "initialize": {
       const requested = (params as { protocolVersion?: unknown } | undefined)
         ?.protocolVersion;
-      const protocolVersion =
-        typeof requested === "string" &&
-        SUPPORTED_PROTOCOL_VERSIONS.includes(requested)
-          ? requested
-          : SUPPORTED_PROTOCOL_VERSIONS[0];
       return {
-        protocolVersion,
+        protocolVersion: negotiateProtocolVersion(requested),
         capabilities: { tools: { listChanged: false } },
         serverInfo: {
           name: SERVER_INFO.name,

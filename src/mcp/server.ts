@@ -14,11 +14,13 @@ import { checkAuth, slotsDisabledResponse } from "../triggers/api.js";
 import { isSlotsEnabled } from "../functions/slots.js";
 import { LESSON_SOURCE_IDS_MAX, normalizeLessonSourceIds } from "../functions/lessons.js";
 import { getAgentId, isAgentScopeIsolated } from "../config.js";
-type McpResponse = {
-  status_code: number;
-  headers?: Record<string, string>;
-  body: unknown;
-};
+import {
+  createMethodNotAllowedHandler,
+  createStreamableHttpHandler,
+  MCP_STREAMABLE_ALIAS_PATH,
+  MCP_STREAMABLE_PATH,
+  type McpResponse,
+} from "./streamable-http.js";
 
 function asNonEmptyString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
@@ -1808,5 +1810,66 @@ export function registerMcpEndpoints(
     type: "http",
     function_id: "mcp::prompts::get",
     config: { api_path: "/agentmemory/mcp/prompts/get", http_method: "POST" },
+  });
+
+  registerStreamableHttpEndpoints(sdk, secret);
+}
+
+// The MCP protocol endpoint. It sits next to the REST-shaped MCP routes
+// above rather than replacing them: those routes speak REST and stay put for
+// the stdio shim and the plugin bridge, while this one speaks JSON-RPC so a
+// client configured with `"type": "http"` can connect directly.
+//
+// The two paths get their own function ids because no other route in this
+// repo mounts one function on several paths, and both share the same
+// handlers.
+function registerStreamableHttpEndpoints(sdk: IIIClient, secret?: string): void {
+  const handleStream = createStreamableHttpHandler({ sdk, secret });
+  const handleMethodNotAllowed = createMethodNotAllowedHandler();
+
+  sdk.registerFunction("mcp::http::stream", async (req: HttpRequest): Promise<McpResponse> => {
+    return handleStream(req);
+  });
+  sdk.registerTrigger({
+    type: "http",
+    function_id: "mcp::http::stream",
+    config: { api_path: MCP_STREAMABLE_PATH, http_method: "POST" },
+  });
+
+  sdk.registerFunction("mcp::http::alias", async (req: HttpRequest): Promise<McpResponse> => {
+    return handleStream(req);
+  });
+  sdk.registerTrigger({
+    type: "http",
+    function_id: "mcp::http::alias",
+    config: { api_path: MCP_STREAMABLE_ALIAS_PATH, http_method: "POST" },
+  });
+
+  sdk.registerFunction("mcp::http::method-not-allowed", async (): Promise<McpResponse> => {
+    return handleMethodNotAllowed();
+  });
+  sdk.registerTrigger({
+    type: "http",
+    function_id: "mcp::http::method-not-allowed",
+    config: { api_path: MCP_STREAMABLE_PATH, http_method: "GET" },
+  });
+  sdk.registerTrigger({
+    type: "http",
+    function_id: "mcp::http::method-not-allowed",
+    config: { api_path: MCP_STREAMABLE_PATH, http_method: "DELETE" },
+  });
+
+  sdk.registerFunction("mcp::http::alias-method-not-allowed", async (): Promise<McpResponse> => {
+    return handleMethodNotAllowed();
+  });
+  sdk.registerTrigger({
+    type: "http",
+    function_id: "mcp::http::alias-method-not-allowed",
+    config: { api_path: MCP_STREAMABLE_ALIAS_PATH, http_method: "GET" },
+  });
+  sdk.registerTrigger({
+    type: "http",
+    function_id: "mcp::http::alias-method-not-allowed",
+    config: { api_path: MCP_STREAMABLE_ALIAS_PATH, http_method: "DELETE" },
   });
 }
