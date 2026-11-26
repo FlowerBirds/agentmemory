@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.34] — 2026-11-26
+
+### Added
+
+- MCP Streamable HTTP endpoint on the existing REST port, at `/agentmemory/mcp` with `/mcp` as an alias. It is stateless: no `Mcp-Session-Id` is assigned, there is no GET event stream, and `DELETE` answers 405. Clients that cannot spawn a local process, such as Claude Code configured with `"type": "http"`, can now reach the full tool surface directly. The REST-shaped `/agentmemory/mcp/*` routes are unchanged, so the stdio shim and the plugin bridge keep working.
+- `add_memory` and `search_memory` AML-compatible tool aliases, listed ahead of the native tools and mapping onto `memory_save` and `memory_smart_search`. Every native tool stays available under its own name.
+
+### Changed
+
+- The protocol version list and the `initialize` instructions now live in `src/mcp/protocol.ts`, shared by the stdio server, the plugin bridge and the HTTP endpoint.
+
 ## [0.9.33] — 2026-11-09
 
 ### Upgrade notes
@@ -374,6 +385,7 @@ Wave release closing several breaking regressions reported against v0.9.26, plus
 - `/agentmemory:forget` skill still calls `memory_governance_delete` which only touches `KV.memories` and never observations ([#833](https://github.com/rohitg00/agentmemory/issues/833)). Skill rewrite + new `memory_forget` MCP tool tracked separately.
 - `crypto.randomUUID()` global-only on Node <19 ([#715](https://github.com/rohitg00/agentmemory/issues/715)). Drop-in import fix tracked.
 
+[0.9.34]: https://github.com/rohitg00/agentmemory/compare/v0.9.33...v0.9.34
 [0.9.33]: https://github.com/rohitg00/agentmemory/compare/v0.9.32...v0.9.33
 [0.9.32]: https://github.com/rohitg00/agentmemory/compare/v0.9.31...v0.9.32
 [0.9.31]: https://github.com/rohitg00/agentmemory/compare/v0.9.30...v0.9.31
