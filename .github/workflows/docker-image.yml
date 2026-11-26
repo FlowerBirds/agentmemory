@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: docker.io/ghumarerohit/agentmemory
+  IMAGE: docker.io/flowerbirds/agentmemory
 
 jobs:
   build:
